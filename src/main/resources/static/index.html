@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Recruitment Solution</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .section {
+            margin-bottom: 40px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .section h2 {
+            color: #555;
+            margin-top: 0;
+        }
+        textarea, input[type="text"], select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            resize: vertical;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-left: 4px solid #4CAF50;
+            display: none;
+        }
+        .json-output {
+            background-color: #f4f4f4;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            font-family: monospace;
+        }
+        .file-input {
+            margin: 10px 0;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        .loading::after {
+            content: " Loading...";
+            animation: blink 1.5s infinite;
+        }
+        @keyframes blink {
+            0% { opacity: 1; }
+            50% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>LLM Recruitment Solution</h1>
+        
+        <!-- Task 1: Create Vacancy Profile -->
+        <div class="section" id="task1">
+            <h2>Task 1: Create Vacancy Profile and Interview Plan</h2>
+            <label for="jobDescription">Job Description:</label>
+            <textarea id="jobDescription" rows="6" placeholder="Enter job description here..."></textarea>
+            <button onclick="generateVacancyProfile()">Generate Profile</button>
+            <div class="loading" id="loading1"></div>
+            <div class="result" id="result1">
+                <h3>Vacancy Profile and Interview Plan:</h3>
+                <div id="vacancyProfileOutput" class="json-output"></div>
+            </div>
+        </div>
+        
+        <!-- Task 2: Analyze Resume -->
+        <div class="section" id="task2">
+            <h2>Task 2: Analyze Resume Against Vacancy</h2>
+            <label for="vacancyId">Select Vacancy Profile:</label>
+            <select id="vacancyId">
+                <option value="">-- Select a vacancy profile --</option>
+            </select>
+            <br><br>
+            <label>Upload Resume (PDF, DOCX, DOC) or enter text:</label>
+            <input type="file" id="resumeFile" class="file-input" accept=".pdf,.docx,.doc">
+            <br>
+            <label for="resumeText">Or enter resume text:</label>
+            <textarea id="resumeText" rows="6" placeholder="Paste resume text here..."></textarea>
+            <button onclick="analyzeResume()">Analyze Resume</button>
+            <div class="loading" id="loading2"></div>
+            <div class="result" id="result2">
+                <h3>Resume Analysis:</h3>
+                <div id="resumeAnalysisOutput" class="json-output"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Load existing vacancy profiles when page loads
+        window.onload = function() {
+            loadVacancyProfiles();
+        };
+
+        async function loadVacancyProfiles() {
+            try {
+                const response = await fetch('/api/recruitment/vacancy-profile');
+                if (response.ok) {
+                    const data = await response.json();
+                    const selectElement = document.getElementById('vacancyId');
+                    
+                    // Clear existing options except the first one
+                    selectElement.innerHTML = '<option value="">-- Select a vacancy profile --</option>';
+                    
+                    // Add new options
+                    data.forEach(profile => {
+                        const option = document.createElement('option');
+                        option.value = profile.id;
+                        option.textContent = profile.jobTitle || `Profile ${profile.id}`;
+                        selectElement.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading vacancy profiles:', error);
+            }
+        }
+
+        async function generateVacancyProfile() {
+            const jobDescription = document.getElementById('jobDescription').value;
+            
+            if (!jobDescription.trim()) {
+                alert('Please enter a job description');
+                return;
+            }
+            
+            // Show loading indicator
+            document.getElementById('loading1').style.display = 'block';
+            document.getElementById('result1').style.display = 'none';
+            
+            try {
+                const response = await fetch('/api/recruitment/vacancy-profile', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ jobDescription: jobDescription })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    document.getElementById('vacancyProfileOutput').textContent = JSON.stringify(data.profile, null, 2);
+                    document.getElementById('result1').style.display = 'block';
+                    
+                    // Reload vacancy profiles to include the new one
+                    setTimeout(loadVacancyProfiles, 1000);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            } finally {
+                document.getElementById('loading1').style.display = 'none';
+            }
+        }
+
+        async function analyzeResume() {
+            const vacancyId = document.getElementById('vacancyId').value;
+            const resumeFile = document.getElementById('resumeFile').files[0];
+            const resumeText = document.getElementById('resumeText').value;
+            
+            if (!vacancyId) {
+                alert('Please select a vacancy profile');
+                return;
+            }
+            
+            if (!resumeFile && !resumeText.trim()) {
+                alert('Please upload a resume file or enter resume text');
+                return;
+            }
+            
+            // Show loading indicator
+            document.getElementById('loading2').style.display = 'block';
+            document.getElementById('result2').style.display = 'none';
+            
+            const formData = new FormData();
+            formData.append('vacancyId', vacancyId);
+            
+            if (resumeFile) {
+                formData.append('resume', resumeFile);
+            } else {
+                formData.append('resumeText', resumeText);
+            }
+            
+            try {
+                const response = await fetch('/api/recruitment/analyze-resume', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    document.getElementById('resumeAnalysisOutput').textContent = JSON.stringify(data.analysis, null, 2);
+                    document.getElementById('result2').style.display = 'block';
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            } finally {
+                document.getElementById('loading2').style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
